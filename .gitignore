@@ -1,0 +1,25 @@
+# Build outputs
+build/
+build_x64/
+build_tests/
+out/
+dist/
+
+# Downloaded SDK & dependencies
+.deps/
+
+# Secrets & local configs
+.env
+*.secret
+*.pem
+*.pfx
+config.json
+client_secret*.json
+
+# Visual Studio / IDE
+.vs/
+.vscode/
+*.user
+*.suo
+*.sln
+*.vcxproj*

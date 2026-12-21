@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OBS Cloud Mirror — Backup en la nube sin re-codificación</title>
+  <link rel="icon" type="image/png" href="assets/logo-120.png">
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --accent: #14b8a6; --text: #f8fafc; --muted: #94a3b8; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+    header { max-width: 900px; margin: 0 auto; padding: 64px 24px 32px; text-align: center; }
+    header img { width: 120px; height: 120px; border-radius: 26px; box-shadow: 0 20px 50px rgba(20,184,166,0.25); }
+    h1 { font-size: 2.4rem; margin: 20px 0 8px; }
+    .subtitle { color: var(--muted); font-size: 1.15rem; max-width: 640px; margin: 0 auto 28px; }
+    .btn { display: inline-block; padding: 12px 24px; border-radius: 10px; background: var(--accent); color: #042f2e; font-weight: 700; text-decoration: none; margin: 6px; }
+    .btn.secondary { background: var(--card); color: var(--text); border: 1px solid #334155; }
+    main { max-width: 900px; margin: 0 auto; padding: 0 24px 64px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 24px; }
+    .card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 20px; }
+    .card h3 { margin-top: 0; color: var(--accent); }
+    footer { text-align: center; padding: 28px; border-top: 1px solid #1e293b; color: var(--muted); font-size: 0.9rem; }
+    footer a { color: var(--accent); text-decoration: none; margin: 0 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="assets/logo.png" alt="OBS Cloud Mirror Logo">
+    <h1>OBS Cloud Mirror</h1>
+    <p class="subtitle">Respalda tus directos de OBS Studio (Horizontal y Aitum Vertical) directamente en Google Drive o Dropbox reutilizando el mismo encoder de transmisión — <strong>0% de re-codificación extra</strong>.</p>
+    <a class="btn" href="https://github.com/mikahtz/obs-cloud-mirror/releases">Descargar para Windows</a>
+    <a class="btn secondary" href="https://github.com/mikahtz/obs-cloud-mirror">Código fuente (GPLv2)</a>
+  </header>
+
+  <main>
+    <div class="grid">
+      <div class="card">
+        <h3>Zero Re-encode</h3>
+        <p>Intercepta los paquetes ya codificados por OBS Studio sin iniciar una tercera instancia de encoder. Ideal para PCs de bajos recursos.</p>
+      </div>
+      <div class="card">
+        <h3>Horizontal, Vertical o Ambas</h3>
+        <p>Compatible con la salida principal de OBS y detección automática del canvas de Aitum Vertical.</p>
+      </div>
+      <div class="card">
+        <h3>Multi-pista de Audio</h3>
+        <p>Elige con checkboxes exactamente qué pistas (1 a 6) incluir en el respaldo, reutilizando encoders activos.</p>
+      </div>
+      <div class="card">
+        <h3>Directo a la Nube</h3>
+        <p>Sube en bloques por memoria RAM (fMP4 / MKV) a <strong>Google Drive</strong> o <strong>Dropbox</strong> sin llenar tu disco local.</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:24px;">
+      <h3>Apoya el proyecto (Donationware)</h3>
+      <p>OBS Cloud Mirror es software libre (GPLv2) y completamente gratuito. Si te resulta útil en tus directos, puedes apoyar su desarrollo en GitHub Sponsors o Ko-fi.</p>
+      <p style="font-size:0.9rem;color:var(--muted);"><em>Transparencia:</em> Este proyecto fue desarrollado con asistencia de IA (Google Antigravity) y revisado/probado localmente en OBS Studio 33.</p>
+    </div>
+  </main>
+
+  <footer>
+    <a href="privacy.html">Política de Privacidad</a>
+    <a href="terms.html">Términos de Servicio</a>
+    <a href="https://github.com/mikahtz/obs-cloud-mirror">GitHub</a>
+    <p>© 2026 OBS Cloud Mirror — Licencia GPL-2.0</p>
+  </footer>
+</body>
+</html>

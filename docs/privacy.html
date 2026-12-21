@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Política de Privacidad — OBS Cloud Mirror</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 40px auto; padding: 0 20px; line-height: 1.65; color: #e2e8f0; background: #0f172a; }
+    h1, h2 { color: #14b8a6; }
+    a { color: #2dd4bf; }
+  </style>
+</head>
+<body>
+  <h1>Política de Privacidad — OBS Cloud Mirror</h1>
+  <p><strong>Última actualización:</strong> 21 de diciembre de 2026</p>
+
+  <h2>1. Qué datos recopila el plugin</h2>
+  <p>OBS Cloud Mirror se ejecuta <strong>localmente en tu equipo</strong>. No tenemos servidores propios que almacenen tus videos, contraseñas ni datos personales.</p>
+  <ul>
+    <li><strong>Tokens OAuth 2.0</strong>: almacenados exclusivamente en tu PC, cifrados mediante Windows DPAPI (<code>CryptProtectData</code>).</li>
+    <li><strong>Archivos de video respaldados</strong>: enviados directamente desde tu OBS Studio a tu propia cuenta de Google Drive o Dropbox.</li>
+  </ul>
+
+  <h2>2. Uso de datos de Google API (Limited Use)</h2>
+  <p>El acceso a Google Drive utiliza únicamente el permiso <code>https://www.googleapis.com/auth/drive.file</code>, lo que significa que el plugin solo puede crear y gestionar los archivos de video que él mismo sube — no puede leer ni modificar tus demás archivos personales en Google Drive.</p>
+  <p>El uso y la transferencia de información recibida de las APIs de Google por parte de OBS Cloud Mirror cumple con la <a href="https://developers.google.com/terms/api-services-user-data-policy">Política de Datos de Usuario de los Servicios de API de Google</a>, incluidos los requisitos de <em>Uso Limitado</em>.</p>
+
+  <h2>3. Almacenamiento y revocación</h2>
+  <p>Puedes desconectar tu cuenta en cualquier momento desde OBS Studio o revocar el acceso desde la configuración de seguridad de tu cuenta de Google o Dropbox.</p>
+
+  <h2>4. Contacto</h2>
+  <p>Para preguntas sobre privacidad, abre un issue en el repositorio del proyecto o escribe al correo de contacto publicado en GitHub.</p>
+  <p><a href="index.html">← Volver al inicio</a></p>
+</body>
+</html>

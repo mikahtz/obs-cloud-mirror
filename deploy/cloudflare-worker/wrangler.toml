@@ -1,0 +1,8 @@
+name = "obs-cloud-mirror-oauth-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+# Configure secrets via CLI (NEVER commit real secrets here):
+#   wrangler secret put GOOGLE_CLIENT_ID
+#   wrangler secret put GOOGLE_CLIENT_SECRET
+#   wrangler deploy

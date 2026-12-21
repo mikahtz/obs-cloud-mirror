@@ -1,0 +1,62 @@
+name: Build OBS Cloud Mirror
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  unit-tests:
+    name: Core Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure & build tests
+        run: |
+          cmake -S . -B build_tests -G Ninja -DBUILD_UNIT_TESTS=ON
+          cmake --build build_tests
+      - name: Run tests
+        run: ctest --test-dir build_tests --output-on-failure
+
+  windows-build:
+    name: Build Windows x64 Plugin
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup OBS dependencies
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .deps/obs-src, .deps/deps, .deps/qt6, .deps/obs-inc, .deps/obs-lib | Out-Null
+          curl.exe -L --fail -o .deps/obs-src.tar.gz "https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-Sources.tar.gz"
+          curl.exe -L --fail -o .deps/obs-deps.zip "https://github.com/obsproject/obs-deps/releases/download/2026-10-23/windows-deps-2026-10-23-x64.zip"
+          curl.exe -L --fail -o .deps/obs-qt6.zip "https://github.com/obsproject/obs-deps/releases/download/2026-10-23/windows-deps-qt6-2026-10-23-x64-RelWithDebInfo.zip"
+          tar.exe -xf .deps/obs-src.tar.gz -C .deps/obs-src
+          tar.exe -xf .deps/obs-deps.zip -C .deps/deps
+          tar.exe -xf .deps/obs-qt6.zip -C .deps/qt6
+      - name: Configure & Build (secrets injected from GitHub Secrets)
+        shell: pwsh
+        env:
+          GDRIVE_ID: ${{ secrets.CLOUD_MIRROR_GDRIVE_CLIENT_ID }}
+          DROPBOX_ID: ${{ secrets.CLOUD_MIRROR_DROPBOX_CLIENT_ID }}
+          OAUTH_PROXY: ${{ secrets.CLOUD_MIRROR_OAUTH_PROXY_URL }}
+        run: |
+          cmake -S . -B build_x64 -G "Visual Studio 17 2022" -A x64 `
+            -DUSE_LOCAL_OBS_DEPS=ON -DBUILD_UNIT_TESTS=OFF `
+            -DCLOUD_MIRROR_GDRIVE_CLIENT_ID="$env:GDRIVE_ID" `
+            -DCLOUD_MIRROR_DROPBOX_CLIENT_ID="$env:DROPBOX_ID" `
+            -DCLOUD_MIRROR_OAUTH_PROXY_URL="$env:OAUTH_PROXY"
+          cmake --build build_x64 --config RelWithDebInfo
+      - name: Package portable ZIP
+        shell: pwsh
+        run: |
+          $pkg = "dist/obs-cloud-mirror"
+          New-Item -ItemType Directory -Force -Path "$pkg/bin/64bit", "$pkg/data" | Out-Null
+          Copy-Item "build_x64/RelWithDebInfo/obs-cloud-mirror.dll" "$pkg/bin/64bit/" -Force
+          Copy-Item "data/*" "$pkg/data/" -Recurse -Force
+          Compress-Archive -Path $pkg -DestinationPath "dist/obs-cloud-mirror-windows-x64.zip" -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: obs-cloud-mirror-windows-x64
+          path: dist/obs-cloud-mirror-windows-x64.zip

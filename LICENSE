@@ -1,0 +1,13 @@
+GNU GENERAL PUBLIC LICENSE
+Version 2, June 1991
+
+OBS Cloud Mirror — Zero-reencode cloud VOD backup plugin for OBS Studio.
+This project is licensed under the GNU General Public License v2.0 (GPL-2.0)
+for compatibility with OBS Studio (libobs).
+
+Full license text: https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
