@@ -70,6 +70,8 @@ bool GoogleDriveProvider::upload_chunk(OAuthCredentials &creds,
     HttpRequest req;
     req.method = "PUT";
     req.url = session.upload_url;
+    req.timeout_ms = 120000;
+    req.headers["Authorization"] = "Bearer " + creds.access_token;
     req.headers["Content-Type"] = session.mime_type;
 
     if (chunk.data.empty() && chunk.is_final) {
@@ -93,7 +95,8 @@ bool GoogleDriveProvider::upload_chunk(OAuthCredentials &creds,
     }
 
     out_error = "Google Drive chunk upload failed (HTTP " +
-                std::to_string(resp.status_code) + "): " + resp.body;
+                std::to_string(resp.status_code) + "): " +
+                (!resp.body.empty() ? resp.body : resp.error);
     return false;
 }
 

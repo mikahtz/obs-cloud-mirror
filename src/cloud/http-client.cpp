@@ -158,20 +158,39 @@ HttpResponse HttpClient::send(const HttpRequest &req) {
         return resp;
     }
 
+    // CRITICAL for Google Drive resumable uploads: do NOT let WinHTTP chase 308 Resume Incomplete
+    DWORD redirect_policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    WinHttpSetOption(hreq, WINHTTP_OPTION_REDIRECT_POLICY, &redirect_policy, sizeof(redirect_policy));
+
     std::wstring all_headers;
     for (const auto &kv : req.headers) {
         all_headers += utf8_to_wide(kv.first + ": " + kv.second + "\r\n");
     }
 
-    LPVOID body_ptr = req.body.empty() ? WINHTTP_NO_REQUEST_DATA
-                                       : const_cast<uint8_t *>(req.body.data());
     DWORD body_len = static_cast<DWORD>(req.body.size());
 
+    // Send headers first, then stream body in 64 KiB slices via WinHttpWriteData
+    // (official WinHTTP pattern for large multi-MB PUT uploads).
     BOOL sent = WinHttpSendRequest(
         hreq,
         all_headers.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : all_headers.c_str(),
         all_headers.empty() ? 0 : static_cast<DWORD>(all_headers.size()),
-        body_ptr, body_len, body_len, 0);
+        WINHTTP_NO_REQUEST_DATA, 0, body_len, 0);
+
+    if (sent && body_len > 0) {
+        DWORD written_total = 0;
+        constexpr DWORD kSliceSize = 64 * 1024;
+        while (written_total < body_len) {
+            DWORD to_write = std::min(kSliceSize, body_len - written_total);
+            DWORD written = 0;
+            if (!WinHttpWriteData(hreq, req.body.data() + written_total, to_write, &written)) {
+                sent = FALSE;
+                resp.error = "WinHttpWriteData failed (err=" + std::to_string(GetLastError()) + ")";
+                break;
+            }
+            written_total += written;
+        }
+    }
 
     if (sent && WinHttpReceiveResponse(hreq, nullptr)) {
         DWORD status = 0;
@@ -220,7 +239,7 @@ HttpResponse HttpClient::send(const HttpRequest &req) {
                 break;
             }
         }
-    } else {
+    } else if (resp.error.empty()) {
         resp.error = "WinHTTP request failed (err=" + std::to_string(GetLastError()) + ")";
     }
 

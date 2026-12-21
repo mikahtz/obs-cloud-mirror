@@ -62,6 +62,7 @@ bool DropboxProvider::upload_chunk(OAuthCredentials &creds,
     HttpRequest req;
     req.method = "POST";
     req.url = "https://content.dropboxapi.com/2/files/upload_session/append_v2";
+    req.timeout_ms = 120000;
     req.headers["Authorization"] = "Bearer " + creds.access_token;
     req.headers["Content-Type"] = "application/octet-stream";
     req.headers["Dropbox-API-Arg"] = api_arg;
@@ -70,7 +71,8 @@ bool DropboxProvider::upload_chunk(OAuthCredentials &creds,
     HttpResponse resp = HttpClient::send(req);
     if (!resp.ok()) {
         out_error = "Dropbox append_v2 failed (HTTP " +
-                    std::to_string(resp.status_code) + "): " + resp.body;
+                    std::to_string(resp.status_code) + "): " +
+                    (!resp.body.empty() ? resp.body : resp.error);
         return false;
     }
 
