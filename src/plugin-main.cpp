@@ -9,6 +9,7 @@
 
 #include <QAction>
 #include <QMainWindow>
+#include <QTimer>
 
 OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("obs-cloud-mirror", "es-ES")
@@ -25,7 +26,10 @@ void on_frontend_event(enum obs_frontend_event event, void *private_data) {
 
     switch (event) {
     case OBS_FRONTEND_EVENT_STREAMING_STARTED:
-        CloudMirror::UploadPipeline::instance().on_obs_stream_started();
+        // Short delay so main stream and Aitum Vertical finish starting encoders
+        QTimer::singleShot(1500, []() {
+            CloudMirror::UploadPipeline::instance().on_obs_stream_started();
+        });
         break;
     case OBS_FRONTEND_EVENT_STREAMING_STOPPING:
     case OBS_FRONTEND_EVENT_STREAMING_STOPPED:

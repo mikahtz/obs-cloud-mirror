@@ -2,9 +2,18 @@
 
 #include <obs-module.h>
 
+#include <mutex>
+#include <unordered_map>
+#include <vector>
+
 namespace CloudMirror {
 
 namespace {
+
+// Maps obs_output_t* -> InterceptorContext* safely (obs_output_get_type_data()
+// returns obs_output_info.type_data, NOT the per-instance data pointer!).
+std::mutex g_ctx_mutex;
+std::unordered_map<obs_output_t *, InterceptorContext *> g_ctx_map;
 
 const char *interceptor_get_name(void *type_data) {
     UNUSED_PARAMETER(type_data);
@@ -15,17 +24,26 @@ void *interceptor_create(obs_data_t *settings, obs_output_t *output) {
     UNUSED_PARAMETER(settings);
     auto *ctx = new InterceptorContext();
     ctx->output = output;
+    {
+        std::lock_guard<std::mutex> lock(g_ctx_mutex);
+        g_ctx_map[output] = ctx;
+    }
     return ctx;
 }
 
 void interceptor_destroy(void *data) {
     auto *ctx = static_cast<InterceptorContext *>(data);
+    if (ctx) {
+        std::lock_guard<std::mutex> lock(g_ctx_mutex);
+        g_ctx_map.erase(ctx->output);
+    }
     delete ctx;
 }
 
 bool interceptor_start(void *data) {
     auto *ctx = static_cast<InterceptorContext *>(data);
     if (!ctx || !ctx->output || !ctx->muxer) {
+        blog(LOG_ERROR, "[obs-cloud-mirror] interceptor_start: missing ctx/output/muxer");
         return false;
     }
 
@@ -58,8 +76,10 @@ bool interceptor_start(void *data) {
     ctx->active = true;
 
     obs_output_begin_data_capture(ctx->output, 0);
-    blog(LOG_INFO, "[obs-cloud-mirror] Zero-reencode capture started (%s)",
-         stream_kind_name(ctx->kind));
+    blog(LOG_INFO, "[obs-cloud-mirror] Zero-reencode capture started (%s, video=%s, audio_tracks=%zu)",
+         stream_kind_name(ctx->kind),
+         obs_encoder_get_codec(v_enc) ? obs_encoder_get_codec(v_enc) : "unknown",
+         a_encs.size());
     return true;
 }
 
@@ -119,20 +139,25 @@ obs_output_t *create_interceptor_output(const char *name, StreamKind kind,
                                         std::function<void()> on_stopped) {
     obs_output_t *out = obs_output_create("obs_cloud_mirror_output", name, nullptr, nullptr);
     if (!out) {
+        blog(LOG_ERROR, "[obs-cloud-mirror] obs_output_create failed for %s", name);
         return nullptr;
     }
-    auto *ctx = static_cast<InterceptorContext *>(obs_output_get_type_data(out));
+    InterceptorContext *ctx = get_interceptor_context(out);
     if (ctx) {
         ctx->kind = kind;
         ctx->muxer = std::move(muxer);
         ctx->on_stopped_cb = std::move(on_stopped);
+    } else {
+        blog(LOG_ERROR, "[obs-cloud-mirror] InterceptorContext missing from registry for %s", name);
     }
     return out;
 }
 
 InterceptorContext *get_interceptor_context(obs_output_t *output) {
     if (!output) return nullptr;
-    return static_cast<InterceptorContext *>(obs_output_get_type_data(output));
+    std::lock_guard<std::mutex> lock(g_ctx_mutex);
+    auto it = g_ctx_map.find(output);
+    return (it != g_ctx_map.end()) ? it->second : nullptr;
 }
 
 } // namespace CloudMirror
