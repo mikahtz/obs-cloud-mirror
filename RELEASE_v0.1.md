@@ -26,13 +26,10 @@ Plugin para **OBS Studio 33 (Windows x64)** que intercepta la misma señal ya co
 - **Identidad visual SSuite original** (logo e iconos procedurales libres de derechos).
 
 ## Instalación sencilla (Windows x64)
-1. Descarga **`obs-cloud-mirror-v0.1-windows-x64.zip`** desde este release y descomprímelo.
-2. Cierra **OBS Studio** si está abierto.
-3. Haz doble clic en **`Instalar.bat`** (acepta los permisos de administrador).
-4. Abre OBS Studio y ve a **Herramientas → Cloud Mirror - Configuración...**.
+1. **Recomendado (instalador `.exe`)**: descarga **`obs-cloud-mirror-setup-v0.1.exe`**, cierra **OBS Studio**, ejecútalo y sigue el asistente (incluye desinstalador automático en *Aplicaciones instaladas*).
+2. **Alternativa portable (`.zip`)**: descarga **`obs-cloud-mirror-v0.1-windows-x64.zip`**, descomprímelo, cierra OBS Studio y haz doble clic en `Instalar.bat`.
+3. Abre OBS Studio y ve a **Herramientas → Cloud Mirror - Configuración...**.
    *(También puedes activar el panel en **Paneles → Cloud Mirror**).*
-
-Para desinstalar, ejecuta **`Desinstalar.bat`**.
 
 ## Requisitos
 - Windows 10 / 11 (64-bit)
