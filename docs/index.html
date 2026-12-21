@@ -6,19 +6,20 @@
   <title>OBS Cloud Mirror — Backup en la nube sin re-codificación</title>
   <link rel="icon" type="image/png" href="assets/logo-120.png">
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --accent: #14b8a6; --text: #f8fafc; --muted: #94a3b8; }
+    :root { --bg: #111011; --card: #181617; --border: #2c1e21; --accent: #f94e5d; --accent-soft: #ff6b78; --text: #f5f2f2; --muted: #a89ea0; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
     header { max-width: 900px; margin: 0 auto; padding: 64px 24px 32px; text-align: center; }
-    header img { width: 120px; height: 120px; border-radius: 26px; box-shadow: 0 20px 50px rgba(20,184,166,0.25); }
-    h1 { font-size: 2.4rem; margin: 20px 0 8px; }
-    .subtitle { color: var(--muted); font-size: 1.15rem; max-width: 640px; margin: 0 auto 28px; }
-    .btn { display: inline-block; padding: 12px 24px; border-radius: 10px; background: var(--accent); color: #042f2e; font-weight: 700; text-decoration: none; margin: 6px; }
-    .btn.secondary { background: var(--card); color: var(--text); border: 1px solid #334155; }
+    header img { width: 128px; height: 128px; filter: drop-shadow(0 18px 36px rgba(249,78,93,0.22)); }
+    h1 { font-size: 2.4rem; margin: 20px 0 8px; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 1.12rem; max-width: 640px; margin: 0 auto 28px; }
+    .btn { display: inline-block; padding: 12px 24px; border-radius: 10px; background: var(--accent); color: #18080a; font-weight: 700; text-decoration: none; margin: 6px; }
+    .btn:hover { background: var(--accent-soft); }
+    .btn.secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
     main { max-width: 900px; margin: 0 auto; padding: 0 24px 64px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 24px; }
-    .card { background: var(--card); border: 1px solid #334155; border-radius: 14px; padding: 20px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
     .card h3 { margin-top: 0; color: var(--accent); }
-    footer { text-align: center; padding: 28px; border-top: 1px solid #1e293b; color: var(--muted); font-size: 0.9rem; }
+    footer { text-align: center; padding: 28px; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }
     footer a { color: var(--accent); text-decoration: none; margin: 0 10px; }
   </style>
 </head>
@@ -52,9 +53,9 @@
     </div>
 
     <div class="card" style="margin-top:24px;">
-      <h3>Apoya el proyecto (Donationware)</h3>
-      <p>OBS Cloud Mirror es software libre (GPLv2) y completamente gratuito. Si te resulta útil en tus directos, puedes apoyar su desarrollo en GitHub Sponsors o Ko-fi.</p>
-      <p style="font-size:0.9rem;color:var(--muted);"><em>Transparencia:</em> Este proyecto fue desarrollado con asistencia de IA (Google Antigravity) y revisado/probado localmente en OBS Studio 33.</p>
+      <h3>Software libre · SSuite</h3>
+      <p>OBS Cloud Mirror forma parte de <strong>SSuite</strong> y se distribuye gratuitamente bajo licencia GPL-2.0.</p>
+      <p style="font-size:0.9rem;color:var(--muted);"><em>Transparencia:</em> Desarrollado con asistencia de IA (Google Antigravity) y probado localmente en OBS Studio 33.</p>
     </div>
   </main>
 
