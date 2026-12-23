@@ -37,6 +37,9 @@
 
 *(Opcional: activa **Paneles → Cloud Mirror** para ver el estado, MB subidos y velocidad en vivo).*
 
+> [!WARNING]
+> **Si vas a transmitir en Kick:** debes seleccionar la **misma pista de audio que usa tu stream principal** (por defecto, la **pista 1**). A diferencia de Twitch (que sí crea una pista VOD separada, normalmente la pista 2), Kick no tiene pista VOD independiente. Si eliges una pista que no está siendo codificada por tu directo principal, el plugin creará un encoder de audio adicional y OBS Studio puede crashear al iniciar la transmisión (`obs.dll!calculate_batch_size`, error `c0000094`).
+
 ## Características
 
 - **Zero Re-encode**: comparte el mismo `obs_encoder_t*` del directo activo (ideal para PCs de bajos recursos).
