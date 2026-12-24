@@ -35,18 +35,24 @@ private slots:
     void save_and_close();
     void refresh_provider_states();
     void update_filename_preview();
+    void update_audio_controls_state();
     void handle_connect(CloudProviderType provider);
     void handle_disconnect(CloudProviderType provider);
 
 private:
     void load_from_config();
-    uint8_t selected_audio_mask() const;
+    uint8_t selected_mask_from(const std::array<QCheckBox *, 6> &checks) const;
     QWidget *build_capture_tab();
     QWidget *build_accounts_tab();
     QWidget *build_provider_box(CloudProviderType provider, ProviderWidgets &w);
 
     QComboBox *target_combo_ = nullptr;
-    std::array<QCheckBox *, 6> audio_track_checks_{};
+    QCheckBox *h_match_output_check_ = nullptr;
+    std::array<QCheckBox *, 6> h_audio_track_checks_{};
+    QWidget *h_audio_tracks_row_ = nullptr;
+    QCheckBox *v_match_output_check_ = nullptr;
+    std::array<QCheckBox *, 6> v_audio_track_checks_{};
+    QWidget *v_audio_tracks_row_ = nullptr;
     QComboBox *provider_combo_ = nullptr;
     QComboBox *format_combo_ = nullptr;
     QLineEdit *remote_folder_edit_ = nullptr;

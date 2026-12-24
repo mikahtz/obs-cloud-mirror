@@ -163,9 +163,33 @@ bool ConfigManager::load() {
     if (obs_data_has_user_value(root, "audio_track_mask")) {
         uint8_t mask = static_cast<uint8_t>(obs_data_get_int(root, "audio_track_mask") & 0x3F);
         config_.audio_track_mask = (mask != 0) ? mask : 0x01;
+        config_.horizontal_audio_track_mask = config_.audio_track_mask;
+        config_.vertical_audio_track_mask = config_.audio_track_mask;
     } else if (obs_data_has_user_value(root, "audio_track_index")) {
         int idx = static_cast<int>(obs_data_get_int(root, "audio_track_index"));
-        if (idx >= 0 && idx < 6) config_.audio_track_mask = static_cast<uint8_t>(1u << idx);
+        if (idx >= 0 && idx < 6) {
+            config_.audio_track_mask = static_cast<uint8_t>(1u << idx);
+            config_.horizontal_audio_track_mask = config_.audio_track_mask;
+            config_.vertical_audio_track_mask = config_.audio_track_mask;
+        }
+    }
+
+    if (obs_data_has_user_value(root, "horizontal_audio_track_mask")) {
+        uint8_t mask = static_cast<uint8_t>(obs_data_get_int(root, "horizontal_audio_track_mask") & 0x3F);
+        config_.horizontal_audio_track_mask = (mask != 0) ? mask : 0x01;
+    }
+    if (obs_data_has_user_value(root, "horizontal_match_output_audio")) {
+        config_.horizontal_match_output_audio =
+            obs_data_get_bool(root, "horizontal_match_output_audio");
+    }
+
+    if (obs_data_has_user_value(root, "vertical_audio_track_mask")) {
+        uint8_t mask = static_cast<uint8_t>(obs_data_get_int(root, "vertical_audio_track_mask") & 0x3F);
+        config_.vertical_audio_track_mask = (mask != 0) ? mask : 0x01;
+    }
+    if (obs_data_has_user_value(root, "vertical_match_output_audio")) {
+        config_.vertical_match_output_audio =
+            obs_data_get_bool(root, "vertical_match_output_audio");
     }
 
     const char *folder = obs_data_get_string(root, "remote_folder");
@@ -214,7 +238,13 @@ bool ConfigManager::save() const {
         obs_data_set_int(root, "capture_target", static_cast<int>(config_.capture_target));
         obs_data_set_int(root, "active_provider", static_cast<int>(config_.active_provider));
         obs_data_set_int(root, "container_format", static_cast<int>(config_.container_format));
-        obs_data_set_int(root, "audio_track_mask", config_.audio_track_mask);
+        obs_data_set_int(root, "audio_track_mask", config_.horizontal_audio_track_mask);
+        obs_data_set_int(root, "horizontal_audio_track_mask", config_.horizontal_audio_track_mask);
+        obs_data_set_bool(root, "horizontal_match_output_audio",
+                          config_.horizontal_match_output_audio);
+        obs_data_set_int(root, "vertical_audio_track_mask", config_.vertical_audio_track_mask);
+        obs_data_set_bool(root, "vertical_match_output_audio",
+                          config_.vertical_match_output_audio);
         obs_data_set_string(root, "remote_folder", config_.remote_folder.c_str());
         obs_data_set_string(root, "gdrive_folder_id", config_.gdrive_folder_id.c_str());
         obs_data_set_string(root, "filename_template", config_.filename_template.c_str());

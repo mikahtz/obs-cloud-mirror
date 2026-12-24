@@ -131,10 +131,36 @@ obs_encoder_t *SignalRouter::resolve_single_audio_encoder(obs_output_t *source_o
     return new_enc;
 }
 
+uint8_t SignalRouter::detect_output_audio_mask(obs_output_t *source_output) {
+    if (!source_output) return 0;
+    uint8_t detected = 0;
+    for (size_t i = 0; i < MAX_AUDIO_MIXES; ++i) {
+        obs_encoder_t *enc = obs_output_get_audio_encoder(source_output, i);
+        if (!enc) continue;
+        int mixer_idx = static_cast<int>(obs_encoder_get_mixer_index(enc));
+        if (mixer_idx >= 0 && mixer_idx < 6) {
+            detected |= static_cast<uint8_t>(1u << mixer_idx);
+        }
+    }
+    return detected;
+}
+
 std::vector<AudioTrackBinding> SignalRouter::resolve_audio_tracks(obs_output_t *source_output,
-                                                                  uint8_t audio_track_mask) {
+                                                                  uint8_t audio_track_mask,
+                                                                  bool match_output_audio) {
     std::vector<AudioTrackBinding> bindings;
     uint8_t mask = (audio_track_mask & 0x3F);
+
+    if (match_output_audio && source_output) {
+        uint8_t detected = detect_output_audio_mask(source_output);
+        if (detected != 0) {
+            mask = detected;
+            blog(LOG_INFO,
+                 "[obs-cloud-mirror] Matching canvas output audio track mask: 0x%02X",
+                 mask);
+        }
+    }
+
     if (mask == 0) mask = 0x01; // Ensure at least track 1
 
     for (int track = 0; track < 6; ++track) {
@@ -165,7 +191,8 @@ std::vector<AudioTrackBinding> SignalRouter::resolve_audio_tracks(obs_output_t *
     return bindings;
 }
 
-DiscoveredSignal SignalRouter::find_horizontal_signal(uint8_t audio_track_mask) {
+DiscoveredSignal SignalRouter::find_horizontal_signal(uint8_t audio_track_mask,
+                                                        bool match_output_audio) {
     DiscoveredSignal sig;
     sig.kind = StreamKind::Horizontal;
 
@@ -185,13 +212,15 @@ DiscoveredSignal SignalRouter::find_horizontal_signal(uint8_t audio_track_mask) 
     }
 
     if (sig.is_active) {
-        sig.audio_tracks = resolve_audio_tracks(stream_out, audio_track_mask);
+        sig.audio_tracks =
+            resolve_audio_tracks(stream_out, audio_track_mask, match_output_audio);
     }
 
     return sig;
 }
 
-DiscoveredSignal SignalRouter::find_vertical_signal(uint8_t audio_track_mask) {
+DiscoveredSignal SignalRouter::find_vertical_signal(uint8_t audio_track_mask,
+                                                      bool match_output_audio) {
     DiscoveredSignal sig;
     sig.kind = StreamKind::Vertical;
 
@@ -213,7 +242,8 @@ DiscoveredSignal SignalRouter::find_vertical_signal(uint8_t audio_track_mask) {
     }
 
     if (sig.is_active) {
-        sig.audio_tracks = resolve_audio_tracks(found, audio_track_mask);
+        sig.audio_tracks =
+            resolve_audio_tracks(found, audio_track_mask, match_output_audio);
     }
 
     return sig;

@@ -53,8 +53,15 @@ struct PluginConfig {
     CloudProviderType active_provider = CloudProviderType::GoogleDrive;
     ContainerFormat container_format = ContainerFormat::FragmentedMP4;
 
-    // Bitmask for OBS audio mixer tracks 1..6 (bit 0 = Track 1, ..., bit 5 = Track 6)
+    // Legacy shared bitmask (kept in sync with horizontal_audio_track_mask for older configs)
     uint8_t audio_track_mask = 0x01;
+
+    // Per-canvas audio track selection (bit 0 = Track 1, ..., bit 5 = Track 6)
+    uint8_t horizontal_audio_track_mask = 0x01;
+    bool horizontal_match_output_audio = true;
+
+    uint8_t vertical_audio_track_mask = 0x01;
+    bool vertical_match_output_audio = true;
 
     // Destination folder inside the cloud service (path for Dropbox/OneDrive)
     std::string remote_folder = "/OBS-Backups";

@@ -117,4 +117,45 @@ void DropboxProvider::cancel_session(OAuthCredentials &creds,
     (void)session;
 }
 
+bool DropboxProvider::ensure_folder(OAuthCredentials &creds,
+                                    const std::string &parent_folder_id,
+                                    const std::string &parent_remote_path,
+                                    const std::string &folder_name,
+                                    std::string &out_folder_id,
+                                    std::string &out_remote_path,
+                                    std::string &out_error) {
+    out_folder_id = parent_folder_id;
+    if (!OAuthManager::ensure_valid_token(type(), creds, out_error)) {
+        return false;
+    }
+
+    std::string base = parent_remote_path;
+    while (!base.empty() && base.back() == '/') base.pop_back();
+    if (!base.empty() && base.front() != '/') base.insert(base.begin(), '/');
+    std::string full_path = base + "/" + folder_name;
+
+    std::string payload = R"({"path":")" + HttpClient::json_escape(full_path) +
+                          R"(","autorename":false})";
+
+    HttpRequest req;
+    req.method = "POST";
+    req.url = "https://api.dropboxapi.com/2/files/create_folder_v2";
+    req.headers["Authorization"] = "Bearer " + creds.access_token;
+    req.headers["Content-Type"] = "application/json";
+    req.body.assign(payload.begin(), payload.end());
+
+    HttpResponse resp = HttpClient::send(req);
+    // 200 OK = created; 409 Conflict (already exists) is fine and we reuse it.
+    if (resp.ok() || (resp.status_code == 409 &&
+                      resp.body.find("conflict") != std::string::npos)) {
+        out_remote_path = full_path;
+        return true;
+    }
+
+    out_error = "Dropbox create_folder_v2 failed (HTTP " +
+                std::to_string(resp.status_code) + "): " +
+                (!resp.body.empty() ? resp.body : resp.error);
+    return false;
+}
+
 } // namespace CloudMirror

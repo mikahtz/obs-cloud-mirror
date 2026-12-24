@@ -103,26 +103,60 @@ QWidget *CloudMirrorDialog::build_capture_tab() {
                            static_cast<int>(CaptureTarget::Both));
     form->addRow(QStringLiteral("Señal a interceptar:"), target_combo_);
 
-    // Audio track checkboxes styled like OBS native mixer (Tracks 1..6)
-    auto *tracks_row = new QWidget(signal_group);
-    auto *tracks_layout = new QHBoxLayout(tracks_row);
-    tracks_layout->setContentsMargins(0, 0, 0, 0);
-    tracks_layout->setSpacing(12);
+    // Horizontal (OBS main stream) audio track selector
+    auto *h_audio_box = new QWidget(signal_group);
+    auto *h_audio_vbox = new QVBoxLayout(h_audio_box);
+    h_audio_vbox->setContentsMargins(0, 0, 0, 0);
+    h_audio_vbox->setSpacing(4);
+    h_match_output_check_ = new QCheckBox(
+        QStringLiteral("Usar la misma pista del stream principal (OBS)"), h_audio_box);
+    h_audio_vbox->addWidget(h_match_output_check_);
+    h_audio_tracks_row_ = new QWidget(h_audio_box);
+    auto *h_tracks_layout = new QHBoxLayout(h_audio_tracks_row_);
+    h_tracks_layout->setContentsMargins(18, 0, 0, 0);
+    h_tracks_layout->setSpacing(12);
     for (int i = 0; i < 6; ++i) {
-        auto *cb = new QCheckBox(QString::number(i + 1), tracks_row);
-        audio_track_checks_[i] = cb;
-        tracks_layout->addWidget(cb);
+        auto *cb = new QCheckBox(QString::number(i + 1), h_audio_tracks_row_);
+        h_audio_track_checks_[i] = cb;
+        h_tracks_layout->addWidget(cb);
     }
-    tracks_layout->addStretch();
-    form->addRow(QStringLiteral("Pistas de audio:"), tracks_row);
+    h_tracks_layout->addStretch();
+    h_audio_vbox->addWidget(h_audio_tracks_row_);
+    form->addRow(QStringLiteral("Audio Horizontal:"), h_audio_box);
+
+    // Vertical (Aitum Vertical) audio track selector
+    auto *v_audio_box = new QWidget(signal_group);
+    auto *v_audio_vbox = new QVBoxLayout(v_audio_box);
+    v_audio_vbox->setContentsMargins(0, 0, 0, 0);
+    v_audio_vbox->setSpacing(4);
+    v_match_output_check_ = new QCheckBox(
+        QStringLiteral("Usar la misma pista de Aitum Vertical"), v_audio_box);
+    v_audio_vbox->addWidget(v_match_output_check_);
+    v_audio_tracks_row_ = new QWidget(v_audio_box);
+    auto *v_tracks_layout = new QHBoxLayout(v_audio_tracks_row_);
+    v_tracks_layout->setContentsMargins(18, 0, 0, 0);
+    v_tracks_layout->setSpacing(12);
+    for (int i = 0; i < 6; ++i) {
+        auto *cb = new QCheckBox(QString::number(i + 1), v_audio_tracks_row_);
+        v_audio_track_checks_[i] = cb;
+        v_tracks_layout->addWidget(cb);
+    }
+    v_tracks_layout->addStretch();
+    v_audio_vbox->addWidget(v_audio_tracks_row_);
+    form->addRow(QStringLiteral("Audio Vertical:"), v_audio_box);
 
     auto *audio_hint = new QLabel(
-        QStringLiteral("Igual que el mezclador de OBS: marca una o varias pistas. "
-                       "Las pistas ya codificadas por tu directo se reutilizan con 0%% de CPU adicional."),
+        QStringLiteral("Recomendado: deja marcada la casilla de coincidencia en cada lienzo "
+                       "para reutilizar la pista activa con 0%% de CPU extra (y evitar crashes en Kick)."),
         signal_group);
     audio_hint->setWordWrap(true);
     audio_hint->setStyleSheet(QStringLiteral("color: #888; font-size: 11px;"));
     form->addRow(QString(), audio_hint);
+
+    connect(h_match_output_check_, &QCheckBox::toggled,
+            this, &CloudMirrorDialog::update_audio_controls_state);
+    connect(v_match_output_check_, &QCheckBox::toggled,
+            this, &CloudMirrorDialog::update_audio_controls_state);
 
     auto_start_check_ = new QCheckBox(
         QStringLiteral("Iniciar subida automáticamente al comenzar el directo"), signal_group);
@@ -186,7 +220,10 @@ QWidget *CloudMirrorDialog::build_capture_tab() {
     connect(format_combo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
             this, &CloudMirrorDialog::update_filename_preview);
     connect(target_combo_, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, &CloudMirrorDialog::update_filename_preview);
+            this, [this](int) {
+                update_audio_controls_state();
+                update_filename_preview();
+            });
 
     chunk_size_mb_spin_ = new QSpinBox(dest_group);
     chunk_size_mb_spin_->setRange(1, 32);
@@ -275,14 +312,26 @@ QWidget *CloudMirrorDialog::build_accounts_tab() {
     return page;
 }
 
-uint8_t CloudMirrorDialog::selected_audio_mask() const {
+uint8_t CloudMirrorDialog::selected_mask_from(const std::array<QCheckBox *, 6> &checks) const {
     uint8_t mask = 0;
     for (int i = 0; i < 6; ++i) {
-        if (audio_track_checks_[i] && audio_track_checks_[i]->isChecked()) {
+        if (checks[i] && checks[i]->isChecked()) {
             mask |= static_cast<uint8_t>(1u << i);
         }
     }
     return (mask != 0) ? mask : 0x01;
+}
+
+void CloudMirrorDialog::update_audio_controls_state() {
+    auto target = static_cast<CaptureTarget>(target_combo_->currentData().toInt());
+    bool use_h = (target == CaptureTarget::Horizontal || target == CaptureTarget::Both);
+    bool use_v = (target == CaptureTarget::Vertical || target == CaptureTarget::Both);
+
+    h_match_output_check_->setEnabled(use_h);
+    h_audio_tracks_row_->setEnabled(use_h && !h_match_output_check_->isChecked());
+
+    v_match_output_check_->setEnabled(use_v);
+    v_audio_tracks_row_->setEnabled(use_v && !v_match_output_check_->isChecked());
 }
 
 void CloudMirrorDialog::load_from_config() {
@@ -290,9 +339,13 @@ void CloudMirrorDialog::load_from_config() {
 
     target_combo_->setCurrentIndex(
         target_combo_->findData(static_cast<int>(cfg.capture_target)));
+    h_match_output_check_->setChecked(cfg.horizontal_match_output_audio);
+    v_match_output_check_->setChecked(cfg.vertical_match_output_audio);
     for (int i = 0; i < 6; ++i) {
-        audio_track_checks_[i]->setChecked((cfg.audio_track_mask & (1u << i)) != 0);
+        h_audio_track_checks_[i]->setChecked((cfg.horizontal_audio_track_mask & (1u << i)) != 0);
+        v_audio_track_checks_[i]->setChecked((cfg.vertical_audio_track_mask & (1u << i)) != 0);
     }
+    update_audio_controls_state();
     provider_combo_->setCurrentIndex(
         provider_combo_->findData(static_cast<int>(cfg.active_provider)));
     format_combo_->setCurrentIndex(
@@ -323,6 +376,9 @@ void CloudMirrorDialog::update_filename_preview() {
     std::string rendered = format_filename_template(
         filename_template_edit_->text().trimmed().toStdString(),
         sample_kind, fmt, "2026-12-21", "15-30-00");
+    if (target == CaptureTarget::Both) {
+        rendered = format_both_vod_folder_name("2026-12-21") + "/" + rendered;
+    }
     filename_preview_label_->setText(QString::fromStdString(rendered));
 }
 
@@ -409,7 +465,11 @@ void CloudMirrorDialog::save_and_close() {
 
     cfg.capture_target =
         static_cast<CaptureTarget>(target_combo_->currentData().toInt());
-    cfg.audio_track_mask = selected_audio_mask();
+    cfg.horizontal_match_output_audio = h_match_output_check_->isChecked();
+    cfg.horizontal_audio_track_mask = selected_mask_from(h_audio_track_checks_);
+    cfg.vertical_match_output_audio = v_match_output_check_->isChecked();
+    cfg.vertical_audio_track_mask = selected_mask_from(v_audio_track_checks_);
+    cfg.audio_track_mask = cfg.horizontal_audio_track_mask;
     cfg.active_provider =
         static_cast<CloudProviderType>(provider_combo_->currentData().toInt());
     cfg.container_format =

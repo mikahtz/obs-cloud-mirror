@@ -122,6 +122,8 @@ static void test_gdrive_folder_id_and_filename_helpers() {
         ContainerFormat::Matroska, "2026-12-21", "15-30-00");
     assert(v_mkv == "VOD_2026-12-21_vertical.mkv");
 
+    assert(format_both_vod_folder_name("2026-12-23") == "VOD 2026-12-23");
+
     std::cout << "[PASS] test_gdrive_folder_id_and_filename_helpers\n";
 }
 

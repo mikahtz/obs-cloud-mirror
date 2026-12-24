@@ -120,4 +120,74 @@ void GoogleDriveProvider::cancel_session(OAuthCredentials &creds,
     HttpClient::send(req);
 }
 
+bool GoogleDriveProvider::ensure_folder(OAuthCredentials &creds,
+                                        const std::string &parent_folder_id,
+                                        const std::string &parent_remote_path,
+                                        const std::string &folder_name,
+                                        std::string &out_folder_id,
+                                        std::string &out_remote_path,
+                                        std::string &out_error) {
+    out_remote_path = parent_remote_path;
+    if (!OAuthManager::ensure_valid_token(type(), creds, out_error)) {
+        return false;
+    }
+
+    std::string parent_id = extract_gdrive_folder_id(parent_folder_id);
+
+    // Check if a folder with this exact name already exists inside parent_id
+    std::string query = "name = '" + folder_name +
+                        "' and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+    if (!parent_id.empty()) {
+        query += " and '" + parent_id + "' in parents";
+    }
+
+    HttpRequest find_req;
+    find_req.method = "GET";
+    find_req.url = "https://www.googleapis.com/drive/v3/files?q=" +
+                   HttpClient::url_encode(query) +
+                   "&fields=files(id,name)&pageSize=1";
+    find_req.headers["Authorization"] = "Bearer " + creds.access_token;
+
+    HttpResponse find_resp = HttpClient::send(find_req);
+    if (find_resp.ok()) {
+        std::string existing_id = HttpClient::json_extract_string(find_resp.body, "id");
+        if (!existing_id.empty()) {
+            out_folder_id = existing_id;
+            return true;
+        }
+    }
+
+    // Create the folder
+    std::string metadata = R"({"name":")" + HttpClient::json_escape(folder_name) +
+                           R"(","mimeType":"application/vnd.google-apps.folder")";
+    if (!parent_id.empty()) {
+        metadata += R"(,"parents":[")" + HttpClient::json_escape(parent_id) + R"("])";
+    }
+    metadata += "}";
+
+    HttpRequest create_req;
+    create_req.method = "POST";
+    create_req.url = "https://www.googleapis.com/drive/v3/files?fields=id";
+    create_req.headers["Authorization"] = "Bearer " + creds.access_token;
+    create_req.headers["Content-Type"] = "application/json; charset=UTF-8";
+    create_req.body.assign(metadata.begin(), metadata.end());
+
+    HttpResponse create_resp = HttpClient::send(create_req);
+    if (!create_resp.ok()) {
+        out_error = "Google Drive create folder failed (HTTP " +
+                    std::to_string(create_resp.status_code) + "): " +
+                    (!create_resp.body.empty() ? create_resp.body : create_resp.error);
+        return false;
+    }
+
+    std::string new_id = HttpClient::json_extract_string(create_resp.body, "id");
+    if (new_id.empty()) {
+        out_error = "Google Drive did not return a folder id.";
+        return false;
+    }
+
+    out_folder_id = new_id;
+    return true;
+}
+
 } // namespace CloudMirror

@@ -59,4 +59,8 @@ std::string format_filename_template(const std::string &tmpl,
     return name;
 }
 
+std::string format_both_vod_folder_name(const std::string &date_str) {
+    return "VOD " + date_str;
+}
+
 } // namespace CloudMirror

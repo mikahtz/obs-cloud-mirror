@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mikahtz/obs-cloud-mirror/releases/latest"><strong>Descargar v0.1 (Windows x64)</strong></a> ·
+  <a href="https://github.com/mikahtz/obs-cloud-mirror/releases/latest"><strong>Descargar v0.1.1 (Windows x64)</strong></a> ·
   <a href="https://mikahtz.github.io/obs-cloud-mirror/">Página oficial</a> ·
   <a href="https://mikahtz.github.io/obs-cloud-mirror/privacy.html">Privacidad</a> ·
   <a href="https://mikahtz.github.io/obs-cloud-mirror/terms.html">Términos</a>
@@ -19,11 +19,11 @@
 
 ## Instalación (1 clic)
 
-1. Descarga **`obs-cloud-mirror-setup-v0.1.exe`** desde la sección de [Releases](https://github.com/mikahtz/obs-cloud-mirror/releases/latest).
+1. Descarga **`obs-cloud-mirror-setup-v0.1.1.exe`** desde la sección de [Releases](https://github.com/mikahtz/obs-cloud-mirror/releases/latest).
 2. Cierra **OBS Studio** si está abierto y ejecuta el instalador.
 3. Abre OBS Studio y ve a **Herramientas → Cloud Mirror - Configuración...**.
 
-*(También disponible versión portable `obs-cloud-mirror-v0.1-windows-x64.zip` en Releases).*
+*(También disponible versión portable `obs-cloud-mirror-v0.1.1-windows-x64.zip` en Releases).*
 
 ## Cómo usarlo
 

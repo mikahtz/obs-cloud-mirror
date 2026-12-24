@@ -42,15 +42,19 @@ struct DiscoveredSignal {
  */
 class SignalRouter {
 public:
-    static DiscoveredSignal find_horizontal_signal(uint8_t audio_track_mask);
-    static DiscoveredSignal find_vertical_signal(uint8_t audio_track_mask);
+    static DiscoveredSignal find_horizontal_signal(uint8_t audio_track_mask,
+                                                   bool match_output_audio = false);
+    static DiscoveredSignal find_vertical_signal(uint8_t audio_track_mask,
+                                                 bool match_output_audio = false);
     static std::vector<std::string> list_candidate_output_names();
 
     static void release_signal(DiscoveredSignal &sig);
 
 private:
+    static uint8_t detect_output_audio_mask(obs_output_t *source_output);
     static std::vector<AudioTrackBinding> resolve_audio_tracks(obs_output_t *source_output,
-                                                               uint8_t audio_track_mask);
+                                                               uint8_t audio_track_mask,
+                                                               bool match_output_audio);
     static obs_encoder_t *resolve_single_audio_encoder(obs_output_t *source_output,
                                                        int mixer_index,
                                                        bool &out_owns_encoder);

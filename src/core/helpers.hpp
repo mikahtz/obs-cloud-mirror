@@ -22,4 +22,10 @@ std::string format_filename_template(const std::string &tmpl,
                                      const std::string &date_str,
                                      const std::string &time_str);
 
+/**
+ * Returns the auto-created subfolder name used when CaptureTarget::Both is active,
+ * e.g. "VOD 2026-12-23".
+ */
+std::string format_both_vod_folder_name(const std::string &date_str);
+
 } // namespace CloudMirror

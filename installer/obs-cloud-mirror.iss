@@ -1,5 +1,5 @@
 #define MyAppName "OBS Cloud Mirror"
-#define MyAppVersion "0.1"
+#define MyAppVersion "0.1.1"
 #define MyAppPublisher "mikahtz · SSuite"
 #define MyAppURL "https://mikahtz.github.io/obs-cloud-mirror/"
 
