@@ -79,11 +79,14 @@ bool enum_names_cb(void *param, obs_output_t *out) {
 
 } // namespace
 
-obs_encoder_t *SignalRouter::resolve_single_audio_encoder(obs_output_t *source_output,
+obs_encoder_t *SignalRouter::resolve_single_audio_encoder(StreamKind kind,
+                                                          obs_output_t *source_output,
                                                           int mixer_index,
+                                                          bool create_independent_audio,
                                                           bool &out_owns_encoder) {
     out_owns_encoder = false;
     int target_mixer = std::max(0, std::min(5, mixer_index));
+    const char *kind_tag = (kind == StreamKind::Horizontal) ? "h" : "v";
 
     // 1. Check audio encoders directly attached to the source streaming output
     if (source_output) {
@@ -92,27 +95,37 @@ obs_encoder_t *SignalRouter::resolve_single_audio_encoder(obs_output_t *source_o
             if (!enc) continue;
             if (static_cast<int>(obs_encoder_get_mixer_index(enc)) == target_mixer) {
                 blog(LOG_INFO,
-                     "[obs-cloud-mirror] Reusing source output audio encoder on track %d (0 extra CPU)",
-                     target_mixer + 1);
+                     "[obs-cloud-mirror] (%s) Reusing source output audio encoder on track %d (0 extra CPU)",
+                     stream_kind_name(kind), target_mixer + 1);
                 return obs_encoder_get_ref(enc);
             }
         }
     }
 
-    // 2. Check if any other active OBS output already encodes this audio track
+    // 2. If independent audio creation is disabled, avoid creating a new encoder.
+    //    Otherwise still check if an active global encoder already encodes this exact track.
     EnumAudioEncCtx ctx{};
     ctx.target_mixer = target_mixer;
     obs_enum_encoders(enum_audio_encoder_cb, &ctx);
     if (ctx.found) {
         blog(LOG_INFO,
-             "[obs-cloud-mirror] Reusing active global audio encoder on track %d (0 extra CPU)",
-             target_mixer + 1);
+             "[obs-cloud-mirror] (%s) Reusing active global audio encoder on track %d (0 extra CPU)",
+             stream_kind_name(kind), target_mixer + 1);
         return ctx.found;
     }
 
-    // 3. Fallback: create a lightweight AAC encoder for this track
-    //    (Video is NEVER re-encoded.)
-    std::string enc_name = "obs_cloud_mirror_audio_t" + std::to_string(target_mixer + 1);
+    if (!create_independent_audio) {
+        blog(LOG_INFO,
+             "[obs-cloud-mirror] (%s) Track %d is not active and independent encoder creation is disabled; skipping",
+             stream_kind_name(kind), target_mixer + 1);
+        return nullptr;
+    }
+
+    // 3. Create an isolated lightweight AAC encoder ONLY for this VOD interceptor output.
+    //    Unique name per canvas (h/v) prevents collisions when both canvases pick the same track.
+    //    (Video is NEVER re-encoded, and the live stream outputs are untouched.)
+    std::string enc_name = std::string("obs_cloud_mirror_") + kind_tag +
+                           "_audio_t" + std::to_string(target_mixer + 1);
     obs_data_t *settings = obs_data_create();
     obs_data_set_int(settings, "bitrate", 160);
     obs_encoder_t *new_enc = obs_audio_encoder_create(
@@ -124,8 +137,8 @@ obs_encoder_t *SignalRouter::resolve_single_audio_encoder(obs_output_t *source_o
         obs_encoder_set_audio(new_enc, obs_get_audio());
         out_owns_encoder = true;
         blog(LOG_INFO,
-             "[obs-cloud-mirror] Created lightweight AAC audio encoder for track %d",
-             target_mixer + 1);
+             "[obs-cloud-mirror] (%s) Created isolated AAC audio encoder '%s' for track %d (VOD only)",
+             stream_kind_name(kind), enc_name.c_str(), target_mixer + 1);
     }
 
     return new_enc;
@@ -145,9 +158,11 @@ uint8_t SignalRouter::detect_output_audio_mask(obs_output_t *source_output) {
     return detected;
 }
 
-std::vector<AudioTrackBinding> SignalRouter::resolve_audio_tracks(obs_output_t *source_output,
+std::vector<AudioTrackBinding> SignalRouter::resolve_audio_tracks(StreamKind kind,
+                                                                  obs_output_t *source_output,
                                                                   uint8_t audio_track_mask,
-                                                                  bool match_output_audio) {
+                                                                  bool match_output_audio,
+                                                                  bool create_independent_audio) {
     std::vector<AudioTrackBinding> bindings;
     uint8_t mask = (audio_track_mask & 0x3F);
 
@@ -156,8 +171,8 @@ std::vector<AudioTrackBinding> SignalRouter::resolve_audio_tracks(obs_output_t *
         if (detected != 0) {
             mask = detected;
             blog(LOG_INFO,
-                 "[obs-cloud-mirror] Matching canvas output audio track mask: 0x%02X",
-                 mask);
+                 "[obs-cloud-mirror] (%s) Matching canvas output audio track mask: 0x%02X",
+                 stream_kind_name(kind), mask);
         }
     }
 
@@ -166,7 +181,8 @@ std::vector<AudioTrackBinding> SignalRouter::resolve_audio_tracks(obs_output_t *
     for (int track = 0; track < 6; ++track) {
         if ((mask & (1u << track)) == 0) continue;
         bool owns = false;
-        obs_encoder_t *enc = resolve_single_audio_encoder(source_output, track, owns);
+        obs_encoder_t *enc = resolve_single_audio_encoder(
+            kind, source_output, track, create_independent_audio, owns);
         if (enc) {
             AudioTrackBinding b;
             b.mixer_index = track;
@@ -192,7 +208,8 @@ std::vector<AudioTrackBinding> SignalRouter::resolve_audio_tracks(obs_output_t *
 }
 
 DiscoveredSignal SignalRouter::find_horizontal_signal(uint8_t audio_track_mask,
-                                                        bool match_output_audio) {
+                                                        bool match_output_audio,
+                                                        bool create_independent_audio) {
     DiscoveredSignal sig;
     sig.kind = StreamKind::Horizontal;
 
@@ -212,15 +229,17 @@ DiscoveredSignal SignalRouter::find_horizontal_signal(uint8_t audio_track_mask,
     }
 
     if (sig.is_active) {
-        sig.audio_tracks =
-            resolve_audio_tracks(stream_out, audio_track_mask, match_output_audio);
+        sig.audio_tracks = resolve_audio_tracks(
+            StreamKind::Horizontal, stream_out, audio_track_mask,
+            match_output_audio, create_independent_audio);
     }
 
     return sig;
 }
 
 DiscoveredSignal SignalRouter::find_vertical_signal(uint8_t audio_track_mask,
-                                                      bool match_output_audio) {
+                                                      bool match_output_audio,
+                                                      bool create_independent_audio) {
     DiscoveredSignal sig;
     sig.kind = StreamKind::Vertical;
 
@@ -242,8 +261,9 @@ DiscoveredSignal SignalRouter::find_vertical_signal(uint8_t audio_track_mask,
     }
 
     if (sig.is_active) {
-        sig.audio_tracks =
-            resolve_audio_tracks(found, audio_track_mask, match_output_audio);
+        sig.audio_tracks = resolve_audio_tracks(
+            StreamKind::Vertical, found, audio_track_mask,
+            match_output_audio, create_independent_audio);
     }
 
     return sig;

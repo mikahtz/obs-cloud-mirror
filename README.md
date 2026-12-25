@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/mikahtz/obs-cloud-mirror/releases/latest"><strong>Descargar v0.1.1 (Windows x64)</strong></a> ·
+  <a href="https://github.com/mikahtz/obs-cloud-mirror/releases/latest"><strong>Descargar v0.1.2 (Windows x64)</strong></a> ·
   <a href="https://mikahtz.github.io/obs-cloud-mirror/">Página oficial</a> ·
   <a href="https://mikahtz.github.io/obs-cloud-mirror/privacy.html">Privacidad</a> ·
   <a href="https://mikahtz.github.io/obs-cloud-mirror/terms.html">Términos</a>
@@ -19,11 +19,11 @@
 
 ## Instalación (1 clic)
 
-1. Descarga **`obs-cloud-mirror-setup-v0.1.1.exe`** desde la sección de [Releases](https://github.com/mikahtz/obs-cloud-mirror/releases/latest).
+1. Descarga **`obs-cloud-mirror-setup-v0.1.2.exe`** desde la sección de [Releases](https://github.com/mikahtz/obs-cloud-mirror/releases/latest).
 2. Cierra **OBS Studio** si está abierto y ejecuta el instalador.
 3. Abre OBS Studio y ve a **Herramientas → Cloud Mirror - Configuración...**.
 
-*(También disponible versión portable `obs-cloud-mirror-v0.1.1-windows-x64.zip` en Releases).*
+*(También disponible versión portable `obs-cloud-mirror-v0.1.2-windows-x64.zip` en Releases).*
 
 ## Cómo usarlo
 
@@ -37,8 +37,8 @@
 
 *(Opcional: activa **Paneles → Cloud Mirror** para ver el estado, MB subidos y velocidad en vivo).*
 
-> [!WARNING]
-> **Si vas a transmitir en Kick:** debes seleccionar la **misma pista de audio que usa tu stream principal** (por defecto, la **pista 1**). A diferencia de Twitch (que sí crea una pista VOD separada, normalmente la pista 2), Kick no tiene pista VOD independiente. Si eliges una pista que no está siendo codificada por tu directo principal, el plugin creará un encoder de audio adicional y OBS Studio puede crashear al iniciar la transmisión (`obs.dll!calculate_batch_size`, error `c0000094`).
+> [!NOTE]
+> **Transmisión en Kick y pistas independientes (v0.1.2+):** puedes dejar marcada la casilla *"Usar la misma pista del stream principal (OBS)"* para usar 0% de CPU adicional, o desmarcarla y activar *"Crear pista independiente SOLO para este VOD si la transmisión usa otra"* para grabar una pista AAC distinta (ej. pista 2 en horizontal o pista 4 en vertical) sin afectar tu directo y sin crasheos.
 
 ## Características
 

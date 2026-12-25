@@ -297,13 +297,17 @@ bool UploadPipeline::start_active_targets() {
     if (cfg.capture_target == CaptureTarget::Horizontal ||
         cfg.capture_target == CaptureTarget::Both) {
         h_sig = SignalRouter::find_horizontal_signal(
-            cfg.horizontal_audio_track_mask, cfg.horizontal_match_output_audio);
+            cfg.horizontal_audio_track_mask,
+            cfg.horizontal_match_output_audio,
+            cfg.horizontal_create_independent_audio);
     }
 
     if (cfg.capture_target == CaptureTarget::Vertical ||
         cfg.capture_target == CaptureTarget::Both) {
         v_sig = SignalRouter::find_vertical_signal(
-            cfg.vertical_audio_track_mask, cfg.vertical_match_output_audio);
+            cfg.vertical_audio_track_mask,
+            cfg.vertical_match_output_audio,
+            cfg.vertical_create_independent_audio);
     }
 
     // When capturing BOTH canvases, auto-create a shared "VOD <date>" folder in the cloud.

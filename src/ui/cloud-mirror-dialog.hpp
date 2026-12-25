@@ -48,9 +48,11 @@ private:
 
     QComboBox *target_combo_ = nullptr;
     QCheckBox *h_match_output_check_ = nullptr;
+    QCheckBox *h_independent_audio_check_ = nullptr;
     std::array<QCheckBox *, 6> h_audio_track_checks_{};
     QWidget *h_audio_tracks_row_ = nullptr;
     QCheckBox *v_match_output_check_ = nullptr;
+    QCheckBox *v_independent_audio_check_ = nullptr;
     std::array<QCheckBox *, 6> v_audio_track_checks_{};
     QWidget *v_audio_tracks_row_ = nullptr;
     QComboBox *provider_combo_ = nullptr;

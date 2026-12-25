@@ -122,6 +122,11 @@ QWidget *CloudMirrorDialog::build_capture_tab() {
     }
     h_tracks_layout->addStretch();
     h_audio_vbox->addWidget(h_audio_tracks_row_);
+    h_independent_audio_check_ = new QCheckBox(
+        QStringLiteral("Crear pista independiente SOLO para el VOD horizontal si la transmisión usa otra"),
+        h_audio_box);
+    h_independent_audio_check_->setStyleSheet(QStringLiteral("margin-left: 18px; font-size: 11px;"));
+    h_audio_vbox->addWidget(h_independent_audio_check_);
     form->addRow(QStringLiteral("Audio Horizontal:"), h_audio_box);
 
     // Vertical (Aitum Vertical) audio track selector
@@ -143,11 +148,17 @@ QWidget *CloudMirrorDialog::build_capture_tab() {
     }
     v_tracks_layout->addStretch();
     v_audio_vbox->addWidget(v_audio_tracks_row_);
+    v_independent_audio_check_ = new QCheckBox(
+        QStringLiteral("Crear pista independiente SOLO para el VOD vertical si la transmisión usa otra"),
+        v_audio_box);
+    v_independent_audio_check_->setStyleSheet(QStringLiteral("margin-left: 18px; font-size: 11px;"));
+    v_audio_vbox->addWidget(v_independent_audio_check_);
     form->addRow(QStringLiteral("Audio Vertical:"), v_audio_box);
 
     auto *audio_hint = new QLabel(
-        QStringLiteral("Recomendado: deja marcada la casilla de coincidencia en cada lienzo "
-                       "para reutilizar la pista activa con 0%% de CPU extra (y evitar crashes en Kick)."),
+        QStringLiteral("Si desmarcas la casilla de coincidencia y eliges una pista diferente "
+                       "(ej. stream en 1 y VOD en 2, o vertical en 3 y VOD vertical en 4), "
+                       "el plugin crea esa pista AAC únicamente para ese VOD sin tocar tu directo."),
         signal_group);
     audio_hint->setWordWrap(true);
     audio_hint->setStyleSheet(QStringLiteral("color: #888; font-size: 11px;"));
@@ -329,9 +340,11 @@ void CloudMirrorDialog::update_audio_controls_state() {
 
     h_match_output_check_->setEnabled(use_h);
     h_audio_tracks_row_->setEnabled(use_h && !h_match_output_check_->isChecked());
+    h_independent_audio_check_->setEnabled(use_h && !h_match_output_check_->isChecked());
 
     v_match_output_check_->setEnabled(use_v);
     v_audio_tracks_row_->setEnabled(use_v && !v_match_output_check_->isChecked());
+    v_independent_audio_check_->setEnabled(use_v && !v_match_output_check_->isChecked());
 }
 
 void CloudMirrorDialog::load_from_config() {
@@ -340,7 +353,9 @@ void CloudMirrorDialog::load_from_config() {
     target_combo_->setCurrentIndex(
         target_combo_->findData(static_cast<int>(cfg.capture_target)));
     h_match_output_check_->setChecked(cfg.horizontal_match_output_audio);
+    h_independent_audio_check_->setChecked(cfg.horizontal_create_independent_audio);
     v_match_output_check_->setChecked(cfg.vertical_match_output_audio);
+    v_independent_audio_check_->setChecked(cfg.vertical_create_independent_audio);
     for (int i = 0; i < 6; ++i) {
         h_audio_track_checks_[i]->setChecked((cfg.horizontal_audio_track_mask & (1u << i)) != 0);
         v_audio_track_checks_[i]->setChecked((cfg.vertical_audio_track_mask & (1u << i)) != 0);
@@ -466,8 +481,10 @@ void CloudMirrorDialog::save_and_close() {
     cfg.capture_target =
         static_cast<CaptureTarget>(target_combo_->currentData().toInt());
     cfg.horizontal_match_output_audio = h_match_output_check_->isChecked();
+    cfg.horizontal_create_independent_audio = h_independent_audio_check_->isChecked();
     cfg.horizontal_audio_track_mask = selected_mask_from(h_audio_track_checks_);
     cfg.vertical_match_output_audio = v_match_output_check_->isChecked();
+    cfg.vertical_create_independent_audio = v_independent_audio_check_->isChecked();
     cfg.vertical_audio_track_mask = selected_mask_from(v_audio_track_checks_);
     cfg.audio_track_mask = cfg.horizontal_audio_track_mask;
     cfg.active_provider =

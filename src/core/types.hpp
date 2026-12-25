@@ -59,9 +59,11 @@ struct PluginConfig {
     // Per-canvas audio track selection (bit 0 = Track 1, ..., bit 5 = Track 6)
     uint8_t horizontal_audio_track_mask = 0x01;
     bool horizontal_match_output_audio = true;
+    bool horizontal_create_independent_audio = true;
 
     uint8_t vertical_audio_track_mask = 0x01;
     bool vertical_match_output_audio = true;
+    bool vertical_create_independent_audio = true;
 
     // Destination folder inside the cloud service (path for Dropbox/OneDrive)
     std::string remote_folder = "/OBS-Backups";

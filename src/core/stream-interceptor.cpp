@@ -53,11 +53,32 @@ bool interceptor_start(void *data) {
         return false;
     }
 
+    // Initialize any newly created independent AAC audio encoders BEFORE reading
+    // sample_rate / frame_size / extradata or calling obs_output_begin_data_capture().
+    // Without this, libobs calculate_batch_size() divides by frame_size == 0 (0xC0000094).
+    // Already-active shared encoders are a safe no-op inside obs_encoder_initialize().
+    if (!obs_output_initialize_encoders(ctx->output, 0)) {
+        blog(LOG_ERROR, "[obs-cloud-mirror] obs_output_initialize_encoders failed (%s): %s",
+             stream_kind_name(ctx->kind),
+             obs_output_get_last_error(ctx->output) ? obs_output_get_last_error(ctx->output) : "unknown");
+        return false;
+    }
+
     obs_encoder_t *v_enc = obs_output_get_video_encoder(ctx->output);
     std::vector<obs_encoder_t *> a_encs;
     for (size_t i = 0; i < MAX_AUDIO_MIXES; ++i) {
         obs_encoder_t *enc = obs_output_get_audio_encoder(ctx->output, i);
-        if (enc) a_encs.push_back(enc);
+        if (!enc) continue;
+        uint32_t sr = obs_encoder_get_sample_rate(enc);
+        size_t fs = obs_encoder_get_frame_size(enc);
+        if (sr == 0 || fs == 0) {
+            blog(LOG_ERROR,
+                 "[obs-cloud-mirror] Audio encoder '%s' has invalid sample_rate=%u or frame_size=%zu (%s); aborting start to avoid divide-by-zero",
+                 obs_encoder_get_name(enc) ? obs_encoder_get_name(enc) : "unknown",
+                 sr, fs, stream_kind_name(ctx->kind));
+            return false;
+        }
+        a_encs.push_back(enc);
     }
 
     if (!v_enc) {
