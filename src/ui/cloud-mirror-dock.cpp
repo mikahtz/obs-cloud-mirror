@@ -71,19 +71,39 @@ void CloudMirrorDock::refresh_telemetry() {
     case CaptureTarget::Both: target_text = QStringLiteral("H + V"); break;
     }
 
-    QStringList track_nums;
-    for (int i = 0; i < 6; ++i) {
-        if ((cfg.audio_track_mask & (1u << i)) != 0) {
-            track_nums << QString::number(i + 1);
+    auto format_mask = [](uint8_t mask) {
+        QStringList nums;
+        for (int i = 0; i < 6; ++i) {
+            if ((mask & (1u << i)) != 0) nums << QString::number(i + 1);
         }
+        if (nums.isEmpty()) nums << QStringLiteral("1");
+        return nums.join(',');
+    };
+
+    QString audio_summary;
+    if (cfg.capture_target == CaptureTarget::Horizontal) {
+        audio_summary = cfg.horizontal_match_output_audio
+                            ? QStringLiteral("Pista: OBS")
+                            : QStringLiteral("Pistas: %1").arg(format_mask(cfg.horizontal_audio_track_mask));
+    } else if (cfg.capture_target == CaptureTarget::Vertical) {
+        audio_summary = cfg.vertical_match_output_audio
+                            ? QStringLiteral("Pista: Aitum")
+                            : QStringLiteral("Pistas: %1").arg(format_mask(cfg.vertical_audio_track_mask));
+    } else {
+        QString h_part = cfg.horizontal_match_output_audio
+                             ? QStringLiteral("OBS")
+                             : format_mask(cfg.horizontal_audio_track_mask);
+        QString v_part = cfg.vertical_match_output_audio
+                             ? QStringLiteral("Aitum")
+                             : format_mask(cfg.vertical_audio_track_mask);
+        audio_summary = QStringLiteral("H:%1 V:%2").arg(h_part, v_part);
     }
-    if (track_nums.isEmpty()) track_nums << QStringLiteral("1");
 
     provider_label_->setText(
-        QStringLiteral("%1 (%2 · Pistas %3)")
+        QStringLiteral("%1 (%2 · %3)")
             .arg(QString::fromUtf8(provider_display_name(cfg.active_provider)))
             .arg(target_text)
-            .arg(track_nums.join(',')));
+            .arg(audio_summary));
 
     auto list = UploadPipeline::instance().get_telemetry();
     bool running = UploadPipeline::instance().is_any_running();

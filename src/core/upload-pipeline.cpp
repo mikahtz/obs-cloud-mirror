@@ -37,8 +37,9 @@ void replace_all(std::string &s, const std::string &from, const std::string &to)
 
 } // namespace
 
-MirrorSession::MirrorSession(StreamKind kind, const PluginConfig &config)
-    : kind_(kind), config_(config) {
+MirrorSession::MirrorSession(StreamKind kind, const PluginConfig &config,
+                             const std::string &date_override)
+    : kind_(kind), config_(config), date_override_(date_override) {
     telemetry_.kind = kind;
     telemetry_.state = MirrorState::Idle;
 }
@@ -61,9 +62,15 @@ std::string MirrorSession::build_remote_filename() const {
     date_ss << std::put_time(&tm_buf, "%Y-%m-%d");
     time_ss << std::put_time(&tm_buf, "%H-%M-%S");
 
+    std::string date_str = date_override_.empty() ? date_ss.str() : date_override_;
+
+    if (config_.capture_target == CaptureTarget::Both) {
+        return format_both_vod_filename(kind_, config_.container_format, date_str);
+    }
+
     return format_filename_template(
         config_.filename_template, kind_, config_.container_format,
-        date_ss.str(), time_ss.str());
+        date_str, time_ss.str());
 }
 
 bool MirrorSession::start(const DiscoveredSignal &signal) {
@@ -166,6 +173,11 @@ void MirrorSession::stop() {
     }
 
     if (interceptor_out_) {
+        InterceptorContext *ctx = get_interceptor_context(interceptor_out_);
+        if (ctx) {
+            captured_packets_.store(ctx->packets_received.load(std::memory_order_relaxed),
+                                    std::memory_order_relaxed);
+        }
         obs_output_stop(interceptor_out_);
         obs_output_release(interceptor_out_);
         interceptor_out_ = nullptr;
@@ -258,6 +270,15 @@ void MirrorSession::upload_worker_loop(std::shared_ptr<ICloudProvider> provider,
         }
     }
 
+    if (captured_packets_.load(std::memory_order_relaxed) == 0 &&
+        telemetry_.bytes_uploaded == 0) {
+        blog(LOG_WARNING,
+             "[obs-cloud-mirror] Skipping finalize for %s (%s): 0 media packets captured",
+             remote_path.c_str(), stream_kind_name(kind_));
+        provider->cancel_session(creds, session);
+        return;
+    }
+
     if (!provider->finalize_session(creds, session, err)) {
         std::lock_guard<std::mutex> lock(tel_mutex_);
         telemetry_.state = MirrorState::Error;
@@ -287,91 +308,177 @@ UploadPipeline &UploadPipeline::instance() {
 }
 
 bool UploadPipeline::start_active_targets() {
+    // Stop any previous retry watcher before starting a fresh session
+    stop_retry_ = true;
+    if (retry_thread_.joinable()) {
+        retry_thread_.join();
+    }
+    stop_retry_ = false;
+
     PluginConfig cfg = ConfigManager::instance().get_config();
+    auto now = std::chrono::system_clock::now();
+    std::time_t tt = std::chrono::system_clock::to_time_t(now);
+    std::tm tm_buf{};
+#ifdef _WIN32
+    localtime_s(&tm_buf, &tt);
+#else
+    localtime_r(&tt, &tm_buf);
+#endif
+    std::ostringstream date_ss;
+    date_ss << std::put_time(&tm_buf, "%Y-%m-%d");
+    std::string vod_date_str = date_ss.str();
+
     std::lock_guard<std::mutex> lock(mutex_);
-    bool any_started = false;
+    bool want_h = (cfg.capture_target == CaptureTarget::Horizontal ||
+                   cfg.capture_target == CaptureTarget::Both);
+    bool want_v = (cfg.capture_target == CaptureTarget::Vertical ||
+                   cfg.capture_target == CaptureTarget::Both);
 
-    DiscoveredSignal h_sig;
-    DiscoveredSignal v_sig;
+    // Prepare shared "VOD <date>" folder once when Both mode is selected
+    PluginConfig session_cfg = cfg;
+    bool vod_folder_ready = (cfg.capture_target != CaptureTarget::Both);
+    auto ensure_both_folder = [&]() {
+        if (vod_folder_ready) return;
+        auto creds = ConfigManager::instance().get_config().credentials_for(cfg.active_provider);
+        if (!creds.is_connected()) return;
+        std::string vod_folder_name = format_both_vod_folder_name(vod_date_str);
+        auto provider = create_provider(cfg.active_provider);
+        std::string out_folder_id;
+        std::string out_remote_path;
+        std::string err;
+        if (provider->ensure_folder(creds, cfg.gdrive_folder_id, cfg.remote_folder,
+                                    vod_folder_name, out_folder_id, out_remote_path, err)) {
+            session_cfg.gdrive_folder_id = out_folder_id;
+            session_cfg.remote_folder = out_remote_path;
+            vod_folder_ready = true;
+            ConfigManager::instance().update_credentials(cfg.active_provider, creds);
+            blog(LOG_INFO, "[obs-cloud-mirror] Using VOD folder '%s' for Both mode",
+                 vod_folder_name.c_str());
+        } else {
+            blog(LOG_WARNING,
+                 "[obs-cloud-mirror] Could not create VOD folder '%s': %s (uploading to base folder)",
+                 vod_folder_name.c_str(), err.c_str());
+            vod_folder_ready = true;
+        }
+    };
 
-    if (cfg.capture_target == CaptureTarget::Horizontal ||
-        cfg.capture_target == CaptureTarget::Both) {
-        h_sig = SignalRouter::find_horizontal_signal(
+    bool started_h = false;
+    bool started_v = false;
+
+    if (want_h) {
+        DiscoveredSignal h_sig = SignalRouter::find_horizontal_signal(
             cfg.horizontal_audio_track_mask,
             cfg.horizontal_match_output_audio,
             cfg.horizontal_create_independent_audio);
+        if (h_sig.is_active) {
+            ensure_both_folder();
+            horizontal_session_ =
+                std::make_unique<MirrorSession>(StreamKind::Horizontal, session_cfg, vod_date_str);
+            started_h = horizontal_session_->start(h_sig);
+        } else {
+            SignalRouter::release_signal(h_sig);
+            blog(LOG_INFO, "[obs-cloud-mirror] Horizontal signal not active yet; will retry");
+        }
     }
 
-    if (cfg.capture_target == CaptureTarget::Vertical ||
-        cfg.capture_target == CaptureTarget::Both) {
-        v_sig = SignalRouter::find_vertical_signal(
+    if (want_v) {
+        DiscoveredSignal v_sig = SignalRouter::find_vertical_signal(
             cfg.vertical_audio_track_mask,
             cfg.vertical_match_output_audio,
             cfg.vertical_create_independent_audio);
-    }
-
-    // When capturing BOTH canvases, auto-create a shared "VOD <date>" folder in the cloud.
-    PluginConfig session_cfg = cfg;
-    if (cfg.capture_target == CaptureTarget::Both && (h_sig.is_active || v_sig.is_active)) {
-        auto creds = ConfigManager::instance().get_config().credentials_for(cfg.active_provider);
-        if (creds.is_connected()) {
-            auto now = std::chrono::system_clock::now();
-            std::time_t tt = std::chrono::system_clock::to_time_t(now);
-            std::tm tm_buf{};
-#ifdef _WIN32
-            localtime_s(&tm_buf, &tt);
-#else
-            localtime_r(&tt, &tm_buf);
-#endif
-            std::ostringstream date_ss;
-            date_ss << std::put_time(&tm_buf, "%Y-%m-%d");
-            std::string vod_folder_name = format_both_vod_folder_name(date_ss.str());
-
-            auto provider = create_provider(cfg.active_provider);
-            std::string out_folder_id;
-            std::string out_remote_path;
-            std::string err;
-            if (provider->ensure_folder(creds, cfg.gdrive_folder_id, cfg.remote_folder,
-                                        vod_folder_name, out_folder_id, out_remote_path, err)) {
-                session_cfg.gdrive_folder_id = out_folder_id;
-                session_cfg.remote_folder = out_remote_path;
-                ConfigManager::instance().update_credentials(cfg.active_provider, creds);
-                blog(LOG_INFO, "[obs-cloud-mirror] Using VOD folder '%s' for Both mode",
-                     vod_folder_name.c_str());
-            } else {
-                blog(LOG_WARNING,
-                     "[obs-cloud-mirror] Could not create VOD folder '%s': %s (uploading to base folder)",
-                     vod_folder_name.c_str(), err.c_str());
-            }
-        }
-    }
-
-    if (cfg.capture_target == CaptureTarget::Horizontal ||
-        cfg.capture_target == CaptureTarget::Both) {
-        if (h_sig.is_active) {
-            horizontal_session_ =
-                std::make_unique<MirrorSession>(StreamKind::Horizontal, session_cfg);
-            any_started |= horizontal_session_->start(h_sig);
-        } else {
-            SignalRouter::release_signal(h_sig);
-        }
-    }
-
-    if (cfg.capture_target == CaptureTarget::Vertical ||
-        cfg.capture_target == CaptureTarget::Both) {
         if (v_sig.is_active) {
+            ensure_both_folder();
             vertical_session_ =
-                std::make_unique<MirrorSession>(StreamKind::Vertical, session_cfg);
-            any_started |= vertical_session_->start(v_sig);
+                std::make_unique<MirrorSession>(StreamKind::Vertical, session_cfg, vod_date_str);
+            started_v = vertical_session_->start(v_sig);
         } else {
             SignalRouter::release_signal(v_sig);
+            blog(LOG_INFO, "[obs-cloud-mirror] Vertical signal not active yet (still connecting?); will retry up to 30s");
         }
     }
 
-    return any_started;
+    // If a requested canvas wasn't connected yet (e.g. Aitum Vertical RTMP handshake takes ~4-6s),
+    // poll once per second for up to 30s and attach it into the exact same VOD folder.
+    if ((want_h && !started_h) || (want_v && !started_v)) {
+        PluginConfig retry_cfg = session_cfg;
+        bool need_h = (want_h && !started_h);
+        bool need_v = (want_v && !started_v);
+        bool need_folder = !vod_folder_ready;
+        retry_thread_ = std::thread([this, retry_cfg, vod_date_str, need_h, need_v, need_folder]() mutable {
+            for (int attempt = 0; attempt < 30 && !stop_retry_.load(); ++attempt) {
+                std::this_thread::sleep_for(std::chrono::seconds(1));
+                if (stop_retry_.load()) break;
+
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (stop_retry_.load()) break;
+
+                auto maybe_create_folder = [&]() {
+                    if (!need_folder) return;
+                    auto creds = ConfigManager::instance().get_config().credentials_for(retry_cfg.active_provider);
+                    if (!creds.is_connected()) return;
+                    std::string vod_folder_name = format_both_vod_folder_name(vod_date_str);
+                    auto provider = create_provider(retry_cfg.active_provider);
+                    std::string out_fid, out_path, err;
+                    if (provider->ensure_folder(creds, retry_cfg.gdrive_folder_id, retry_cfg.remote_folder,
+                                                vod_folder_name, out_fid, out_path, err)) {
+                        retry_cfg.gdrive_folder_id = out_fid;
+                        retry_cfg.remote_folder = out_path;
+                        ConfigManager::instance().update_credentials(retry_cfg.active_provider, creds);
+                        blog(LOG_INFO, "[obs-cloud-mirror] Using VOD folder '%s' for Both mode",
+                             vod_folder_name.c_str());
+                    }
+                    need_folder = false;
+                };
+
+                if (need_h && (!horizontal_session_ || !horizontal_session_->is_running())) {
+                    DiscoveredSignal h_sig = SignalRouter::find_horizontal_signal(
+                        retry_cfg.horizontal_audio_track_mask,
+                        retry_cfg.horizontal_match_output_audio,
+                        retry_cfg.horizontal_create_independent_audio);
+                    if (h_sig.is_active) {
+                        maybe_create_folder();
+                        horizontal_session_ =
+                            std::make_unique<MirrorSession>(StreamKind::Horizontal, retry_cfg, vod_date_str);
+                        if (horizontal_session_->start(h_sig)) {
+                            blog(LOG_INFO, "[obs-cloud-mirror] Horizontal session started on retry #%d", attempt + 1);
+                            need_h = false;
+                        }
+                    } else {
+                        SignalRouter::release_signal(h_sig);
+                    }
+                }
+
+                if (need_v && (!vertical_session_ || !vertical_session_->is_running())) {
+                    DiscoveredSignal v_sig = SignalRouter::find_vertical_signal(
+                        retry_cfg.vertical_audio_track_mask,
+                        retry_cfg.vertical_match_output_audio,
+                        retry_cfg.vertical_create_independent_audio);
+                    if (v_sig.is_active) {
+                        maybe_create_folder();
+                        vertical_session_ =
+                            std::make_unique<MirrorSession>(StreamKind::Vertical, retry_cfg, vod_date_str);
+                        if (vertical_session_->start(v_sig)) {
+                            blog(LOG_INFO, "[obs-cloud-mirror] Vertical session started on retry #%d", attempt + 1);
+                            need_v = false;
+                        }
+                    } else {
+                        SignalRouter::release_signal(v_sig);
+                    }
+                }
+
+                if (!need_h && !need_v) break;
+            }
+        });
+    }
+
+    return started_h || started_v;
 }
 
 void UploadPipeline::stop_all() {
+    stop_retry_ = true;
+    if (retry_thread_.joinable()) {
+        retry_thread_.join();
+    }
     std::lock_guard<std::mutex> lock(mutex_);
     if (horizontal_session_) {
         horizontal_session_->stop();

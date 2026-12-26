@@ -385,15 +385,20 @@ void CloudMirrorDialog::load_from_config() {
 void CloudMirrorDialog::update_filename_preview() {
     auto fmt = static_cast<ContainerFormat>(format_combo_->currentData().toInt());
     auto target = static_cast<CaptureTarget>(target_combo_->currentData().toInt());
+    if (target == CaptureTarget::Both) {
+        std::string folder = format_both_vod_folder_name("2026-12-25");
+        std::string h_name = format_both_vod_filename(StreamKind::Horizontal, fmt, "2026-12-25");
+        std::string v_name = format_both_vod_filename(StreamKind::Vertical, fmt, "2026-12-25");
+        filename_preview_label_->setText(
+            QString::fromStdString(folder + "/  [" + h_name + "  |  " + v_name + "]"));
+        return;
+    }
     StreamKind sample_kind = (target == CaptureTarget::Vertical)
                                  ? StreamKind::Vertical
                                  : StreamKind::Horizontal;
     std::string rendered = format_filename_template(
         filename_template_edit_->text().trimmed().toStdString(),
-        sample_kind, fmt, "2026-12-21", "15-30-00");
-    if (target == CaptureTarget::Both) {
-        rendered = format_both_vod_folder_name("2026-12-21") + "/" + rendered;
-    }
+        sample_kind, fmt, "2026-12-25", "15-30-00");
     filename_preview_label_->setText(QString::fromStdString(rendered));
 }
 

@@ -28,4 +28,12 @@ std::string format_filename_template(const std::string &tmpl,
  */
 std::string format_both_vod_folder_name(const std::string &date_str);
 
+/**
+ * Returns the differentiated filename used inside the shared "VOD <date>" folder
+ * when CaptureTarget::Both is active, e.g. "VOD horizontal 2026-12-23.mp4".
+ */
+std::string format_both_vod_filename(StreamKind kind,
+                                     ContainerFormat format,
+                                     const std::string &date_str);
+
 } // namespace CloudMirror

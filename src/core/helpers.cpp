@@ -63,4 +63,11 @@ std::string format_both_vod_folder_name(const std::string &date_str) {
     return "VOD " + date_str;
 }
 
+std::string format_both_vod_filename(StreamKind kind,
+                                     ContainerFormat format,
+                                     const std::string &date_str) {
+    return std::string("VOD ") + stream_kind_name(kind) + " " + date_str +
+           container_extension(format);
+}
+
 } // namespace CloudMirror

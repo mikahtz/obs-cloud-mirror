@@ -21,7 +21,8 @@ namespace CloudMirror {
  */
 class MirrorSession {
 public:
-    MirrorSession(StreamKind kind, const PluginConfig &config);
+    MirrorSession(StreamKind kind, const PluginConfig &config,
+                  const std::string &date_override = {});
     ~MirrorSession();
 
     bool start(const DiscoveredSignal &signal);
@@ -39,11 +40,13 @@ private:
 
     StreamKind kind_;
     PluginConfig config_;
+    std::string date_override_;
 
     std::shared_ptr<ChunkBuffer> buffer_;
     std::shared_ptr<StreamMuxer> muxer_;
     obs_output_t *interceptor_out_ = nullptr;
     DiscoveredSignal bound_signal_;
+    std::atomic<uint64_t> captured_packets_{0};
 
     std::thread upload_thread_;
     std::atomic<bool> running_{false};
@@ -76,6 +79,8 @@ private:
     mutable std::mutex mutex_;
     std::unique_ptr<MirrorSession> horizontal_session_;
     std::unique_ptr<MirrorSession> vertical_session_;
+    std::thread retry_thread_;
+    std::atomic<bool> stop_retry_{false};
 };
 
 } // namespace CloudMirror
